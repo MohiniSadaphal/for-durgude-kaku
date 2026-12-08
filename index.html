@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#12060e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+  <title>For Durgude Kaku 🌸</title>
+  <meta name="description" content="Close your eyes for a second. Something small and warm is waiting for you, Priya Kaku." />
+
+  <!-- Open Graph / WhatsApp Link Preview -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="For Durgude Kaku 🌸" />
+  <meta property="og:description" content="Tap to open a little memory film made just for you." />
+  <meta property="og:image" content="assets/og-preview.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="For Durgude Kaku 🌸" />
+  <meta name="twitter:image" content="assets/og-preview.jpg" />
+
+  <!-- Google Fonts: Cormorant Garamond, Nunito, Caveat -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500;1,600&family=Nunito:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Pinned Three.js r170 Import Map + Background Module Preload -->
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell" aria-live="polite">
+    <!-- Atmospheric 2D Layers (for story chapters 1-7) -->
+    <div class="bg-gradient" aria-hidden="true"></div>
+    <div class="film-grain" aria-hidden="true"></div>
+    <div class="vignette" aria-hidden="true"></div>
+    <canvas id="ambient-canvas" class="ambient-canvas" aria-hidden="true"></canvas>
+
+    <!-- Main 2D Story Stage (Seal -> Chapters 2..7 -> Crescendo) -->
+    <main id="story-stage" class="story-stage"></main>
+
+    <!-- 3D Golden-Hour WebGL Finale Stage (Chapter 8: Hold-to-Bloom + Diorama) -->
+    <section id="finale-stage" class="finale-stage is-hidden" aria-label="Interactive 3D Golden Hour Bouquet">
+      <div id="webgl-mount" class="webgl-mount"></div>
+
+      <!-- Warm CSS Light-Leak & Vintage Film Frame Overlays (screen blend, zero cost) -->
+      <div class="light-leak light-leak-a" aria-hidden="true"></div>
+      <div class="light-leak light-leak-b" aria-hidden="true"></div>
+      <div class="vintage-tv-frame" aria-hidden="true"></div>
+
+      <!-- Graceful Non-WebGL / Low-End Fallback Banner (hidden when WebGL succeeds) -->
+      <div id="webgl-fallback" class="webgl-fallback is-hidden">
+        <div class="fallback-sun-glow" aria-hidden="true"></div>
+        <p class="fallback-note">Warm golden light surrounds this keepsake.</p>
+      </div>
+
+      <!-- Hold-to-Bloom Overlay (over close-up glowing 3D bud) -->
+      <div id="hold-bloom-hud" class="hold-bloom-hud is-hidden">
+        <p class="hold-kicker">Something is ready to open…</p>
+        <button id="hold-bloom-btn" class="hold-bloom-btn" type="button" aria-label="Press and hold for two seconds to bloom">
+          <svg class="hold-ring-svg" viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="hold-ring-bg" cx="60" cy="60" r="52" />
+            <circle id="hold-ring-fg" class="hold-ring-fg" cx="60" cy="60" r="52" />
+          </svg>
+          <span class="hold-center-dot">
+            <span class="hold-label">Hold</span>
+          </span>
+        </button>
+        <p id="hold-subtext" class="hold-subtext">Press &amp; hold the glowing bud</p>
+      </div>
+
+      <!-- Finale Message & Actions (fades in after 3D camera reveal settles) -->
+      <div id="finale-overlay" class="finale-overlay is-hidden">
+        <p class="finale-wish" id="finale-wish"></p>
+        <p class="finale-signoff" id="finale-signoff"></p>
+        <div class="finale-actions">
+          <button id="btn-see-again" class="btn-soft btn-soft-gold" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+            See it again
+          </button>
+          <button id="btn-open-gallery" class="btn-soft" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+            Photos
+          </button>
+        </div>
+        <p class="orbit-hint">Drag to turn · Tap a flower or polaroid</p>
+      </div>
+    </section>
+
+    <!-- Growing Seed-to-Bud Vine Progress Motif (bottom-left edge, replaces boring bar) -->
+    <aside id="vine-progress" class="vine-progress is-hidden" aria-hidden="true">
+      <svg class="vine-svg" viewBox="0 0 220 56" fill="none">
+        <ellipse class="vine-seed-glow" cx="18" cy="44" rx="11" ry="6" />
+        <ellipse class="vine-seed" cx="18" cy="44" rx="4.5" ry="3.2" />
+        <path id="vine-stem" class="vine-stem" d="M 20 43 C 42 41, 56 32, 78 34 C 98 36, 114 23, 138 25 C 160 27, 178 16, 198 18" />
+        <path id="vine-leaf-1" class="vine-leaf" d="M 54 36 C 50 26, 62 22, 66 32 C 62 35, 58 36, 54 36 Z" />
+        <path id="vine-leaf-2" class="vine-leaf" d="M 94 31 C 92 40, 105 42, 108 32 C 103 30, 99 30, 94 31 Z" />
+        <path id="vine-leaf-3" class="vine-leaf" d="M 134 24 C 130 14, 144 12, 147 22 C 142 24, 138 25, 134 24 Z" />
+        <path id="vine-leaf-4" class="vine-leaf" d="M 168 23 C 166 32, 179 33, 181 24 C 176 22, 172 22, 168 23 Z" />
+        <g id="vine-bud" class="vine-bud" transform="translate(199, 17)">
+          <circle class="vine-bud-halo" cx="0" cy="0" r="10" />
+          <path class="vine-bud-petal" d="M 0 -7 C 5 -4, 5 4, 0 6 C -5 4, -5 -4, 0 -7 Z" />
+        </g>
+      </svg>
+      <span id="vine-stage-text" class="vine-stage-text">A seed</span>
+    </aside>
+
+    <!-- Tap Nav Zones (for story chapters) -->
+    <div id="nav-zones" class="nav-zones is-hidden" aria-hidden="true">
+      <button id="btn-prev" class="nav-zone nav-zone-prev" type="button" aria-label="Previous chapter"></button>
+      <button id="btn-next" class="nav-zone nav-zone-next" type="button" aria-label="Next chapter"></button>
+    </div>
+
+    <!-- Floating Music Pill (bottom right, away from vine) -->
+    <button id="music-pill" class="music-pill is-hidden" type="button" aria-label="Open song chooser">
+      <span class="eq-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span id="music-pill-title" class="music-pill-title">Aaj Phir Jeene Ki...</span>
+    </button>
+
+    <!-- Quiet Status Toast -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <!-- Song Chooser Bottom Sheet -->
+    <div id="song-sheet-backdrop" class="sheet-backdrop" aria-hidden="true">
+      <section id="song-sheet" class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="song-sheet-heading">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="sheet-header">
+          <div>
+            <p class="sheet-kicker">Play your favourite</p>
+            <h2 id="song-sheet-heading" class="sheet-title">Pick a song for today</h2>
+          </div>
+          <button id="close-song-sheet" class="icon-btn" type="button" aria-label="Close song picker">✕</button>
+        </div>
+
+        <div class="sheet-quick-actions">
+          <button id="btn-surprise-song" class="pill-action pill-action-gold" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.8L20 10.7l-5 3.7 1.9 5.9L12 16.8l-4.9 3.5 1.9-5.9-5-3.7 6.1-1.9z"/></svg>
+            Surprise me
+          </button>
+          <button id="btn-mute-music" class="pill-action pill-action-ghost" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+            Mute
+          </button>
+        </div>
+
+        <div id="song-list" class="song-list" role="list"></div>
+      </section>
+    </div>
+
+    <!-- Swipeable Photo Gallery & Lightbox -->
+    <div id="gallery-backdrop" class="gallery-backdrop" aria-hidden="true">
+      <section id="gallery-modal" class="gallery-modal" role="dialog" aria-modal="true" aria-labelledby="gallery-heading">
+        <header class="gallery-header">
+          <h2 id="gallery-heading" class="gallery-title">Keepsake Photos</h2>
+          <button id="close-gallery" class="icon-btn" type="button" aria-label="Close photos">✕</button>
+        </header>
+        <div id="gallery-grid" class="gallery-grid"></div>
+      </section>
+    </div>
+
+    <div id="lightbox" class="lightbox" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Enlarged photo">
+      <button id="close-lightbox" class="lightbox-close icon-btn" type="button" aria-label="Close enlarged photo">✕</button>
+      <div class="lightbox-frame">
+        <img id="lightbox-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" />
+        <p id="lightbox-caption" class="lightbox-caption"></p>
+      </div>
+    </div>
+
+    <!-- Mobile-safe YouTube IFrame Player Container (220x220, opacity 0.01, never display:none) -->
+    <div id="yt-mount-wrap" class="yt-mount-wrap" aria-hidden="true">
+      <div id="yt-player"></div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
