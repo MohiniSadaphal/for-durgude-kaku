@@ -1,3 +1,5 @@
+import { SONGS_CONFIG, StudioMusicEngine } from "./musicEngine.js";
+
 /**
  * ============================================================================
  *  EASY-EDIT STORY CONFIG (Mona: edit any names or captions right here!)
@@ -168,89 +170,7 @@ const STORY_CONFIG = {
   ]
 };
 
-// Songs are embedded via YouTube from official uploads; no audio files are stored in this project.
-const SONGS_CONFIG = [
-  {
-    title: "Aaj Phir Jeene Ki Tamanna Hai",
-    singer: "Lata Mangeshkar",
-    film: "Guide",
-    year: 1965,
-    videoId: "sACLGUkLo3Q",
-    startSec: 15,
-    endSec: 70,
-    accent: "#f4b6c2"
-  },
-  {
-    title: "Pyar Hua Ikrar Hua",
-    singer: "Lata Mangeshkar",
-    film: "Shree 420",
-    year: 1955,
-    videoId: "X3Twhs6Tnws",
-    startSec: 11,
-    endSec: 65,
-    accent: "#f4b6c2"
-  },
-  {
-    title: "Chura Liya Hai Tumne Jo Dil Ko",
-    singer: "Asha Bhosle",
-    film: "Yaadon Ki Baaraat",
-    year: 1973,
-    videoId: "Gqv7n-lNfT0",
-    startSec: 59,
-    endSec: 112,
-    accent: "#f0a372"
-  },
-  {
-    title: "Piya Tu Ab To Aaja",
-    singer: "Asha Bhosle",
-    film: "Caravan",
-    year: 1971,
-    videoId: "wHeS5s8zQLU",
-    startSec: 22,
-    endSec: 68,
-    accent: "#f0a372"
-  },
-  {
-    title: "Ek Ladki Ko Dekha To Aisa Laga",
-    singer: "Kumar Sanu",
-    film: "1942: A Love Story",
-    year: 1994,
-    videoId: "aPQ0AMgOvqo",
-    startSec: 17,
-    endSec: 70,
-    accent: "#8bc6d6"
-  },
-  {
-    title: "Tujhe Dekha To Yeh Jaana Sanam",
-    singer: "Kumar Sanu & Lata Mangeshkar",
-    film: "Dilwale Dulhania Le Jayenge",
-    year: 1995,
-    videoId: "cNV5hLSa9H8",
-    startSec: 7,
-    endSec: 60,
-    accent: "#8bc6d6"
-  },
-  {
-    title: "Barso Re",
-    singer: "Shreya Ghoshal",
-    film: "Guru",
-    year: 2007,
-    videoId: "pHkCDCrvOjo",
-    startSec: 28,
-    endSec: 82,
-    accent: "#c9a8eb"
-  },
-  {
-    title: "Teri Ore",
-    singer: "Shreya Ghoshal",
-    film: "Singh Is Kinng",
-    year: 2008,
-    videoId: "GLEx6bhPu7s",
-    startSec: 38,
-    endSec: 90,
-    accent: "#c9a8eb"
-  }
-];
+// Ad-free live Web Audio melodies live in ./musicEngine.js (SONGS_CONFIG).
 
 /* ============================================================================
  *  STATE & DOM
@@ -262,10 +182,9 @@ const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").mat
 const state = {
   slideIndex: 0,
   sealBroken: false,
-  selectedSongIndex: 0, // Default: Aaj Phir Jeene Ki Tamanna Hai
+  selectedSongIndex: 0, // Default: Morning Sun (Raag Bilawal)
   userPickedSong: false,
   isMuted: false,
-  usingFallbackSynth: false,
   isFinale: false,
   bouquet3d: null
 };
@@ -322,331 +241,22 @@ function showToast(msg, duration = 3200) {
 }
 
 /* ============================================================================
- *  WEB AUDIO RAGA YAMAN FALLBACK SYNTH (70 BPM, TANPURA + ARPEGGIOS + REVERB)
+ *  AD-FREE MUSIC CONTROLLER (INSTANT PLAYBACK ON SEAL TAP, ZERO ADS)
  * ============================================================================ */
-class RagaYamanSynth {
-  constructor() {
-    this.ctx = null;
-    this.master = null;
-    this.droneOscs = null;
-    this.isPlaying = false;
-    this.noteTimer = null;
-    this.step = 0;
-    this.baseVol = 0.28;
-    // Raag Yaman scale (D4 base)
-    this.scale = [293.66, 329.63, 369.99, 415.3, 440.0, 493.88, 554.37, 587.33];
-    this.motif = [0, 2, 4, 6, 7, 6, 4, 3, 2, 4, 5, 4, 2, 1, 0];
-  }
-
-  ensureContext() {
-    if (!this.ctx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return false;
-      this.ctx = new AC();
-      this.master = this.ctx.createGain();
-      this.master.gain.value = 0;
-
-      const delay = this.ctx.createDelay(1.0);
-      delay.delayTime.value = 0.42;
-      const fb = this.ctx.createGain();
-      fb.gain.value = 0.34;
-      const lp = this.ctx.createBiquadFilter();
-      lp.type = "lowpass";
-      lp.frequency.value = 1750;
-
-      this.master.connect(this.ctx.destination);
-      this.master.connect(delay);
-      delay.connect(lp);
-      lp.connect(fb);
-      fb.connect(delay);
-      lp.connect(this.ctx.destination);
-    }
-    if (this.ctx.state === "suspended") {
-      this.ctx.resume().catch(() => {});
-    }
-    return true;
-  }
-
-  playSealChime() {
-    if (!this.ensureContext()) return;
-    const now = this.ctx.currentTime;
-    [587.33, 880.0, 1174.66].forEach((f, idx) => {
-      const osc = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(f, now + idx * 0.055);
-      g.gain.setValueAtTime(0.0001, now + idx * 0.055);
-      g.gain.exponentialRampToValueAtTime(0.075, now + idx * 0.055 + 0.03);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.055 + 1.3);
-      osc.connect(g);
-      g.connect(this.ctx.destination);
-      osc.start(now + idx * 0.055);
-      osc.stop(now + idx * 0.055 + 1.4);
-    });
-  }
-
-  start(volume = 0.28, fadeSec = 1.4) {
-    if (!this.ensureContext()) return;
-    this.stopImmediate();
-    this.isPlaying = true;
-    this.baseVol = volume;
-
-    const now = this.ctx.currentTime;
-    this.master.gain.cancelScheduledValues(now);
-    this.master.gain.setValueAtTime(0.0001, now);
-    this.master.gain.linearRampToValueAtTime(volume, now + fadeSec);
-
-    const droneGain = this.ctx.createGain();
-    droneGain.gain.value = 0.16;
-    const lp = this.ctx.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.value = 420;
-    droneGain.connect(lp);
-    lp.connect(this.master);
-
-    this.droneOscs = [146.83, 220.0, 293.66].map((freq, idx) => {
-      const osc = this.ctx.createOscillator();
-      osc.type = idx === 0 ? "triangle" : "sine";
-      osc.frequency.value = freq;
-      osc.detune.value = (idx - 1) * 3;
-      osc.connect(droneGain);
-      osc.start(now);
-      return osc;
-    });
-
-    // ~70 BPM gentle arpeggiated melody (857ms beat)
-    const tickNote = () => {
-      if (!this.isPlaying) return;
-      const t = this.ctx.currentTime;
-      const freq = this.scale[this.motif[this.step % this.motif.length]];
-      this.step++;
-
-      const osc = this.ctx.createOscillator();
-      const ng = this.ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(freq, t);
-      ng.gain.setValueAtTime(0.0001, t);
-      ng.gain.linearRampToValueAtTime(0.24, t + 0.04);
-      ng.gain.exponentialRampToValueAtTime(0.0001, t + 2.3);
-      osc.connect(ng);
-      ng.connect(this.master);
-      osc.start(t);
-      osc.stop(t + 2.4);
-
-      this.noteTimer = setTimeout(tickNote, this.step % 4 === 0 ? 1280 : 857);
-    };
-    tickNote();
-  }
-
-  setVolume(target, fadeSec = 0.8) {
-    if (!this.ctx || !this.master) return;
-    this.baseVol = target;
-    const now = this.ctx.currentTime;
-    this.master.gain.cancelScheduledValues(now);
-    this.master.gain.setValueAtTime(Math.max(0.0001, this.master.gain.value), now);
-    this.master.gain.linearRampToValueAtTime(Math.max(0.0001, target), now + fadeSec);
-  }
-
-  pause() {
-    if (!this.isPlaying) return;
-    this.setVolume(0.0001, 0.35);
-    clearTimeout(this.noteTimer);
-  }
-
-  resume() {
-    if (!this.isPlaying) return;
-    this.start(this.baseVol, 0.7);
-  }
-
-  stop(fadeSec = 0.7) {
-    this.isPlaying = false;
-    clearTimeout(this.noteTimer);
-    if (this.ctx && this.master) {
-      const now = this.ctx.currentTime;
-      this.master.gain.cancelScheduledValues(now);
-      this.master.gain.setValueAtTime(Math.max(0.0001, this.master.gain.value), now);
-      this.master.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
-      setTimeout(() => this.stopImmediate(), fadeSec * 1000 + 60);
-    }
-  }
-
-  stopImmediate() {
-    clearTimeout(this.noteTimer);
-    if (this.droneOscs) {
-      this.droneOscs.forEach((o) => {
-        try { o.stop(); } catch (_) {}
-      });
-      this.droneOscs = null;
-    }
-  }
-}
-
-/* ============================================================================
- *  MOBILE-FIRST YOUTUBE MUSIC ENGINE (PRE-CUE + GESTURE PLAY + CROSSFADE)
- * ============================================================================ */
-const synth = new RagaYamanSynth();
+const engine = new StudioMusicEngine();
 
 const music = {
-  player: null,
-  ytReady: false,
-  ytFailed: false,
-  pendingPlayOnReady: false,
-  targetVol: 75,
-  currentVol: 65,
-  fadeRaf: 0,
-  loopTimer: 0,
-  stallTimer: 0,
-  errorSkips: 0,
   pausedByTab: false,
 
   initOnLoad() {
-    if (window.YT && window.YT.Player) {
-      this.mountPlayer();
-      return;
-    }
-    window.onYouTubeIframeAPIReady = () => this.mountPlayer();
-    const s = document.createElement("script");
-    s.src = "https://www.youtube.com/iframe_api";
-    s.async = true;
-    s.onerror = () => {
-      this.ytFailed = true;
-    };
-    document.head.appendChild(s);
+    // Web Audio context is created/unlocked synchronously on the first tap
   },
 
-  mountPlayer() {
-    if (this.player || !window.YT || !window.YT.Player) return;
-    const defaultSong = SONGS_CONFIG[0];
-    try {
-      this.player = new window.YT.Player("yt-player", {
-        width: "220",
-        height: "220",
-        videoId: defaultSong.videoId,
-        playerVars: {
-          autoplay: 0,
-          controls: 0,
-          disablekb: 1,
-          fs: 0,
-          modestbranding: 1,
-          playsinline: 1,
-          rel: 0,
-          enablejsapi: 1,
-          origin: window.location.origin === "null" ? undefined : window.location.origin
-        },
-        events: {
-          onReady: () => {
-            this.ytReady = true;
-            const activeSong = SONGS_CONFIG[state.selectedSongIndex] || defaultSong;
-            if (this.pendingPlayOnReady && !state.isMuted) {
-              this.pendingPlayOnReady = false;
-              try {
-                this.player.unMute();
-                try { this.player.setVolume(65); } catch (_) {}
-                this.currentVol = 65;
-                this.player.loadVideoById({
-                  videoId: activeSong.videoId,
-                  startSeconds: activeSong.startSec
-                });
-                this.player.playVideo();
-                this.startHookMonitor();
-                this.scheduleStallCheck();
-              } catch (_) {}
-              return;
-            }
-            // Pre-cue default song so seal tap can play synchronously!
-            try {
-              this.player.cueVideoById({
-                videoId: defaultSong.videoId,
-                startSeconds: defaultSong.startSec
-              });
-            } catch (_) {}
-          },
-          onStateChange: (e) => {
-            if (e.data === window.YT.PlayerState.PLAYING) {
-              clearTimeout(this.stallTimer);
-              this.errorSkips = 0;
-              if (state.usingFallbackSynth) {
-                synth.stop(0.6);
-                state.usingFallbackSynth = false;
-              }
-              try {
-                this.player.unMute();
-                this.rampVolume(this.targetVol, 1200);
-              } catch (_) {}
-              updateMusicPill();
-            } else if (e.data === window.YT.PlayerState.ENDED && !state.isMuted) {
-              const s = SONGS_CONFIG[state.selectedSongIndex];
-              if (s) {
-                try {
-                  this.player.seekTo(s.startSec, true);
-                  this.player.playVideo();
-                } catch (_) {}
-              }
-            }
-          },
-          onError: (e) => {
-            clearTimeout(this.stallTimer);
-            console.warn("YouTube player error:", e?.data);
-            if (state.isMuted) return;
-            this.errorSkips++;
-            if (this.errorSkips <= 3) {
-              const nextIdx = (state.selectedSongIndex + 1) % SONGS_CONFIG.length;
-              this.selectSong(nextIdx, false);
-            } else {
-              this.activateFallback("Playing a soft original melody for you");
-            }
-          }
-        }
-      });
-    } catch (_) {
-      this.ytFailed = true;
-    }
-  },
-
-  scheduleStallCheck(allowBufferExtend = true) {
-    clearTimeout(this.stallTimer);
-    this.stallTimer = setTimeout(() => {
-      if (state.isMuted || !state.sealBroken) return;
-      const pState = this.ytReady && typeof this.player?.getPlayerState === "function"
-        ? this.player.getPlayerState()
-        : -1;
-      if (pState === 1) return; // Already playing!
-      if (pState === 3 && allowBufferExtend) {
-        // Still buffering on mobile 4G: give it one more grace window
-        this.scheduleStallCheck(false);
-        return;
-      }
-      this.activateFallback("Playing a soft original melody for you");
-    }, 6000);
-  },
-
-  // Called synchronously inside seal tap!
   startDefaultOnSealTap() {
-    synth.ensureContext();
     state.selectedSongIndex = 0;
     state.isMuted = false;
-
-    if (this.ytFailed || !navigator.onLine) {
-      this.activateFallback("Playing a soft original melody for you");
-      return;
-    }
-
-    if (this.ytReady && this.player) {
-      try {
-        this.player.unMute();
-        try { this.player.setVolume(65); } catch (_) {}
-        this.currentVol = 65;
-        this.player.playVideo(); // Synchronous gesture play on pre-cued video!
-        this.startHookMonitor();
-        this.scheduleStallCheck();
-      } catch (_) {
-        this.activateFallback("Playing a soft original melody for you");
-      }
-    } else {
-      this.pendingPlayOnReady = true;
-      this.scheduleStallCheck();
-    }
-
+    engine.playSealChime();
+    engine.startSong(0, 0.42);
     updateSongListUI();
     updateMusicPill();
   },
@@ -654,133 +264,34 @@ const music = {
   selectSong(index, userChosen = true) {
     const song = SONGS_CONFIG[index];
     if (!song) return;
-    if (userChosen) {
-      state.userPickedSong = true;
-      this.errorSkips = 0;
-    }
+    if (userChosen) state.userPickedSong = true;
     state.selectedSongIndex = index;
     state.isMuted = false;
-    synth.ensureContext();
-    clearTimeout(this.stallTimer);
-
-    if (this.ytFailed || !navigator.onLine) {
-      this.activateFallback("Playing a soft original melody for you");
-      updateSongListUI();
-      updateMusicPill();
-      return;
-    }
-
-    if (this.ytReady && this.player) {
-      try {
-        state.usingFallbackSynth = false;
-        synth.stop(0.4);
-        this.player.unMute();
-        try { this.player.setVolume(65); } catch (_) {}
-        this.currentVol = 65;
-        this.player.loadVideoById({
-          videoId: song.videoId,
-          startSeconds: song.startSec
-        });
-        this.player.playVideo();
-        this.startHookMonitor();
-        this.scheduleStallCheck();
-      } catch (_) {
-        this.activateFallback("Playing a soft original melody for you");
-      }
-    } else {
-      this.pendingPlayOnReady = true;
-      this.scheduleStallCheck();
-    }
-
+    const vol = state.isFinale ? 0.5 : 0.42;
+    engine.startSong(index, vol);
     updateSongListUI();
-    updateMusicPill();
-  },
-
-  rampVolume(toVol, durationMs) {
-    cancelAnimationFrame(this.fadeRaf);
-    const fromVol = this.currentVol;
-    const start = performance.now();
-    const step = (now) => {
-      const t = Math.min(1, (now - start) / durationMs);
-      this.currentVol = fromVol + (toVol - fromVol) * (t * (2 - t));
-      try {
-        this.player?.setVolume?.(Math.round(this.currentVol));
-      } catch (_) {}
-      if (t < 1) this.fadeRaf = requestAnimationFrame(step);
-    };
-    this.fadeRaf = requestAnimationFrame(step);
-  },
-
-  startHookMonitor() {
-    clearInterval(this.loopTimer);
-    let crossfading = false;
-    this.loopTimer = setInterval(() => {
-      if (!this.player || state.isMuted || state.usingFallbackSynth) return;
-      const song = SONGS_CONFIG[state.selectedSongIndex];
-      if (!song || typeof this.player.getCurrentTime !== "function") return;
-      const cur = this.player.getCurrentTime();
-      if (!cur || crossfading) return;
-
-      if (cur >= song.endSec - 1.5) {
-        crossfading = true;
-        this.rampVolume(0, 1400);
-        setTimeout(() => {
-          if (state.isMuted) {
-            crossfading = false;
-            return;
-          }
-          try {
-            this.player.seekTo(song.startSec, true);
-            this.rampVolume(this.targetVol, 1400);
-          } catch (_) {}
-          setTimeout(() => { crossfading = false; }, 1500);
-        }, 1420);
-      }
-    }, 300);
-  },
-
-  activateFallback(msg) {
-    if (state.isMuted) return;
-    clearInterval(this.loopTimer);
-    try { this.player?.pauseVideo?.(); } catch (_) {}
-    state.usingFallbackSynth = true;
-    synth.start(state.isFinale ? 0.36 : 0.28, 1.4);
-    if (msg) showToast(msg);
     updateMusicPill();
   },
 
   mute() {
     state.isMuted = true;
-    state.usingFallbackSynth = false;
-    clearInterval(this.loopTimer);
-    clearTimeout(this.stallTimer);
-    cancelAnimationFrame(this.fadeRaf);
-    try { this.player?.pauseVideo?.(); } catch (_) {}
-    synth.stop(0.5);
+    engine.mute();
     updateSongListUI();
     updateMusicPill();
   },
 
   dipForAnticipation(active) {
     if (state.isMuted) return;
-    const vol = active ? 42 : this.targetVol;
-    if (state.usingFallbackSynth) {
-      synth.setVolume(active ? 0.16 : 0.3, 0.5);
-    } else if (this.ytReady) {
-      this.rampVolume(vol, 500);
-    }
+    engine.setVolume(active ? 0.2 : 0.44, 0.5);
   },
 
   onBloomMoment() {
     if (state.isMuted) return;
-    this.targetVol = 86;
-    if (!state.userPickedSong && state.selectedSongIndex !== 0) {
-      // Soft crossfade to the finale song ("Aaj Phir Jeene Ki Tamanna Hai")
-      this.selectSong(0, false);
-    } else if (state.usingFallbackSynth) {
-      synth.setVolume(0.36, 1.2);
-    } else if (this.ytReady) {
-      this.rampVolume(86, 1200);
+    if (!state.userPickedSong && state.selectedSongIndex !== 1) {
+      // Crossfade to "Golden Hour" celebratory theme at the bloom moment
+      this.selectSong(1, false);
+    } else {
+      engine.setVolume(0.52, 1.1);
     }
   },
 
@@ -788,17 +299,10 @@ const music = {
     if (!state.sealBroken || state.isMuted) return;
     if (hidden) {
       this.pausedByTab = true;
-      if (state.usingFallbackSynth) synth.pause();
-      else try { this.player?.pauseVideo?.(); } catch (_) {}
+      engine.pauseForTab();
     } else if (this.pausedByTab) {
       this.pausedByTab = false;
-      if (state.usingFallbackSynth) synth.resume();
-      else {
-        try {
-          this.player?.playVideo?.();
-          this.rampVolume(this.targetVol, 800);
-        } catch (_) {}
-      }
+      engine.resumeForTab();
     }
   }
 };
@@ -1011,9 +515,6 @@ function updateMusicPill() {
   if (state.isMuted) {
     dom.musicPill.classList.add("is-paused");
     dom.musicPillTitle.textContent = "Muted";
-  } else if (state.usingFallbackSynth) {
-    dom.musicPill.classList.remove("is-paused");
-    dom.musicPillTitle.textContent = "Soft Raga";
   } else {
     dom.musicPill.classList.remove("is-paused");
     dom.musicPillTitle.textContent = SONGS_CONFIG[state.selectedSongIndex]?.title || "Music";
@@ -1324,7 +825,6 @@ function setupEvents() {
     if (state.sealBroken) return;
     state.sealBroken = true;
     sealBtn.classList.add("is-breaking");
-    synth.playSealChime();
     music.startDefaultOnSealTap();
 
     setTimeout(() => {
@@ -1441,12 +941,9 @@ function init() {
     slideIndex: state.slideIndex,
     isFinale: state.isFinale,
     selectedSong: SONGS_CONFIG[state.selectedSongIndex]?.title,
-    usingFallbackSynth: state.usingFallbackSynth,
+    isPlaying: engine.isPlaying,
+    audioState: engine.ctx?.state || "uninitialized",
     isMuted: state.isMuted,
-    ytReady: music.ytReady,
-    ytState: music.player?.getPlayerState?.(),
-    ytTime: music.player?.getCurrentTime?.(),
-    ytVol: music.player?.getVolume?.(),
     bouquetMetrics: state.bouquet3d ? state.bouquet3d.getMetrics() : null
   });
 }

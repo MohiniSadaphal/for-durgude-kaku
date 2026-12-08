@@ -1411,18 +1411,6 @@ body {
 
 .toast.is-visible { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-/* Mobile-safe YouTube IFrame Mount (>= 200x200, visible non-occluded layer, opacity 0.02) */
-.yt-mount-wrap {
-  position: fixed;
-  left: 0;
-  top: 0;
-  width: 220px;
-  height: 220px;
-  opacity: 0.02;
-  pointer-events: none;
-  z-index: 4;
-}
-
 @media (max-height: 760px) {
   .polaroid-card--single { width: min(68vw, 248px); }
   .polaroid-frame { max-height: 36dvh; }
