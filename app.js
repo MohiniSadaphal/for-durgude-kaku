@@ -249,14 +249,14 @@ const music = {
   pausedByTab: false,
 
   initOnLoad() {
-    // Web Audio context is created/unlocked synchronously on the first tap
+    // HTML5 <audio> is unlocked synchronously on the first tap
   },
 
   startDefaultOnSealTap() {
     state.selectedSongIndex = 0;
     state.isMuted = false;
     engine.playSealChime();
-    engine.startSong(0, 0.42);
+    engine.startSong(0, 0.72);
     updateSongListUI();
     updateMusicPill();
   },
@@ -267,7 +267,7 @@ const music = {
     if (userChosen) state.userPickedSong = true;
     state.selectedSongIndex = index;
     state.isMuted = false;
-    const vol = state.isFinale ? 0.5 : 0.42;
+    const vol = state.isFinale ? 0.82 : 0.72;
     engine.startSong(index, vol);
     updateSongListUI();
     updateMusicPill();
@@ -282,17 +282,12 @@ const music = {
 
   dipForAnticipation(active) {
     if (state.isMuted) return;
-    engine.setVolume(active ? 0.2 : 0.44, 0.5);
+    engine.setVolume(active ? 0.28 : 0.72, 0.5);
   },
 
   onBloomMoment() {
     if (state.isMuted) return;
-    if (!state.userPickedSong && state.selectedSongIndex !== 1) {
-      // Crossfade to "Golden Hour" celebratory theme at the bloom moment
-      this.selectSong(1, false);
-    } else {
-      engine.setVolume(0.52, 1.1);
-    }
+    engine.setVolume(0.84, 1.1);
   },
 
   handleVisibility(hidden) {
@@ -942,7 +937,11 @@ function init() {
     isFinale: state.isFinale,
     selectedSong: SONGS_CONFIG[state.selectedSongIndex]?.title,
     isPlaying: engine.isPlaying,
-    audioState: engine.ctx?.state || "uninitialized",
+    audioState: engine.audioState,
+    audioPaused: engine.audio?.paused ?? true,
+    audioCurrentTime: Number((engine.audio?.currentTime || 0).toFixed(3)),
+    audioDuration: Number((engine.audio?.duration || 0).toFixed(2)),
+    audioSrc: engine.audio?.currentSrc || "",
     isMuted: state.isMuted,
     bouquetMetrics: state.bouquet3d ? state.bouquet3d.getMetrics() : null
   });
