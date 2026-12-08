@@ -201,13 +201,13 @@ const SONGS_CONFIG = [
     accent: "#f0a372"
   },
   {
-    title: "In Aankhon Ki Masti",
+    title: "Piya Tu Ab To Aaja",
     singer: "Asha Bhosle",
-    film: "Umrao Jaan",
-    year: 1981,
-    videoId: "yjYE41bYnUM",
-    startSec: 24,
-    endSec: 78,
+    film: "Caravan",
+    year: 1971,
+    videoId: "wHeS5s8zQLU",
+    startSec: 22,
+    endSec: 68,
     accent: "#f0a372"
   },
   {
@@ -215,7 +215,7 @@ const SONGS_CONFIG = [
     singer: "Kumar Sanu",
     film: "1942: A Love Story",
     year: 1994,
-    videoId: "H5sheEWfsOQ",
+    videoId: "aPQ0AMgOvqo",
     startSec: 17,
     endSec: 70,
     accent: "#8bc6d6"
@@ -490,8 +490,9 @@ const music = {
   player: null,
   ytReady: false,
   ytFailed: false,
-  targetVol: 72,
-  currentVol: 0,
+  pendingPlayOnReady: false,
+  targetVol: 75,
+  currentVol: 65,
   fadeRaf: 0,
   loopTimer: 0,
   stallTimer: 0,
@@ -535,12 +536,28 @@ const music = {
         events: {
           onReady: () => {
             this.ytReady = true;
+            const activeSong = SONGS_CONFIG[state.selectedSongIndex] || defaultSong;
+            if (this.pendingPlayOnReady && !state.isMuted) {
+              this.pendingPlayOnReady = false;
+              try {
+                this.player.unMute();
+                try { this.player.setVolume(65); } catch (_) {}
+                this.currentVol = 65;
+                this.player.loadVideoById({
+                  videoId: activeSong.videoId,
+                  startSeconds: activeSong.startSec
+                });
+                this.player.playVideo();
+                this.startHookMonitor();
+                this.scheduleStallCheck();
+              } catch (_) {}
+              return;
+            }
             // Pre-cue default song so seal tap can play synchronously!
             try {
               this.player.cueVideoById({
                 videoId: defaultSong.videoId,
-                startSeconds: defaultSong.startSec,
-                endSeconds: defaultSong.endSec
+                startSeconds: defaultSong.startSec
               });
             } catch (_) {}
           },
@@ -552,6 +569,10 @@ const music = {
                 synth.stop(0.6);
                 state.usingFallbackSynth = false;
               }
+              try {
+                this.player.unMute();
+                this.rampVolume(this.targetVol, 1200);
+              } catch (_) {}
               updateMusicPill();
             } else if (e.data === window.YT.PlayerState.ENDED && !state.isMuted) {
               const s = SONGS_CONFIG[state.selectedSongIndex];
@@ -563,11 +584,12 @@ const music = {
               }
             }
           },
-          onError: () => {
+          onError: (e) => {
             clearTimeout(this.stallTimer);
+            console.warn("YouTube player error:", e?.data);
             if (state.isMuted) return;
             this.errorSkips++;
-            if (this.errorSkips < SONGS_CONFIG.length) {
+            if (this.errorSkips <= 3) {
               const nextIdx = (state.selectedSongIndex + 1) % SONGS_CONFIG.length;
               this.selectSong(nextIdx, false);
             } else {
@@ -579,6 +601,23 @@ const music = {
     } catch (_) {
       this.ytFailed = true;
     }
+  },
+
+  scheduleStallCheck(allowBufferExtend = true) {
+    clearTimeout(this.stallTimer);
+    this.stallTimer = setTimeout(() => {
+      if (state.isMuted || !state.sealBroken) return;
+      const pState = this.ytReady && typeof this.player?.getPlayerState === "function"
+        ? this.player.getPlayerState()
+        : -1;
+      if (pState === 1) return; // Already playing!
+      if (pState === 3 && allowBufferExtend) {
+        // Still buffering on mobile 4G: give it one more grace window
+        this.scheduleStallCheck(false);
+        return;
+      }
+      this.activateFallback("Playing a soft original melody for you");
+    }, 6000);
   },
 
   // Called synchronously inside seal tap!
@@ -595,27 +634,18 @@ const music = {
     if (this.ytReady && this.player) {
       try {
         this.player.unMute();
-        try { this.player.setVolume(0); } catch (_) {}
-        this.currentVol = 0;
+        try { this.player.setVolume(65); } catch (_) {}
+        this.currentVol = 65;
         this.player.playVideo(); // Synchronous gesture play on pre-cued video!
-        this.rampVolume(this.targetVol, 1500);
         this.startHookMonitor();
+        this.scheduleStallCheck();
       } catch (_) {
         this.activateFallback("Playing a soft original melody for you");
       }
+    } else {
+      this.pendingPlayOnReady = true;
+      this.scheduleStallCheck();
     }
-
-    // 4-second safety guard: if YouTube doesn't enter PLAYING, switch smoothly to Web Audio fallback
-    clearTimeout(this.stallTimer);
-    this.stallTimer = setTimeout(() => {
-      if (state.isMuted || !state.sealBroken) return;
-      const pState = this.ytReady && typeof this.player?.getPlayerState === "function"
-        ? this.player.getPlayerState()
-        : -1;
-      if (pState !== 1) {
-        this.activateFallback("Playing a soft original melody for you");
-      }
-    }, 4000);
 
     updateSongListUI();
     updateMusicPill();
@@ -624,7 +654,10 @@ const music = {
   selectSong(index, userChosen = true) {
     const song = SONGS_CONFIG[index];
     if (!song) return;
-    if (userChosen) state.userPickedSong = true;
+    if (userChosen) {
+      state.userPickedSong = true;
+      this.errorSkips = 0;
+    }
     state.selectedSongIndex = index;
     state.isMuted = false;
     synth.ensureContext();
@@ -642,29 +675,21 @@ const music = {
         state.usingFallbackSynth = false;
         synth.stop(0.4);
         this.player.unMute();
-        try { this.player.setVolume(0); } catch (_) {}
-        this.currentVol = 0;
+        try { this.player.setVolume(65); } catch (_) {}
+        this.currentVol = 65;
         this.player.loadVideoById({
           videoId: song.videoId,
-          startSeconds: song.startSec,
-          endSeconds: song.endSec
+          startSeconds: song.startSec
         });
         this.player.playVideo();
-        this.rampVolume(this.targetVol, 1500);
         this.startHookMonitor();
-
-        this.stallTimer = setTimeout(() => {
-          if (state.isMuted) return;
-          const pState = typeof this.player?.getPlayerState === "function" ? this.player.getPlayerState() : -1;
-          if (pState !== 1) {
-            this.activateFallback("Playing a soft original melody for you");
-          }
-        }, 4000);
+        this.scheduleStallCheck();
       } catch (_) {
         this.activateFallback("Playing a soft original melody for you");
       }
     } else {
-      this.activateFallback("Playing a soft original melody for you");
+      this.pendingPlayOnReady = true;
+      this.scheduleStallCheck();
     }
 
     updateSongListUI();
@@ -1418,6 +1443,10 @@ function init() {
     selectedSong: SONGS_CONFIG[state.selectedSongIndex]?.title,
     usingFallbackSynth: state.usingFallbackSynth,
     isMuted: state.isMuted,
+    ytReady: music.ytReady,
+    ytState: music.player?.getPlayerState?.(),
+    ytTime: music.player?.getCurrentTime?.(),
+    ytVol: music.player?.getVolume?.(),
     bouquetMetrics: state.bouquet3d ? state.bouquet3d.getMetrics() : null
   });
 }
